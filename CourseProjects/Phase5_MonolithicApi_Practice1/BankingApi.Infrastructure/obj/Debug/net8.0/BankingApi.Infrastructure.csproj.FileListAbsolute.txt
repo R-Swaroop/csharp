@@ -1,0 +1,15 @@
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\bin\Debug\net8.0\BankingApi.Infrastructure.deps.json
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\bin\Debug\net8.0\BankingApi.Infrastructure.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\bin\Debug\net8.0\BankingApi.Infrastructure.pdb
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\bin\Debug\net8.0\BankingApi.Core.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\bin\Debug\net8.0\BankingApi.Core.pdb
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.csproj.AssemblyReference.cache
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.GeneratedMSBuildEditorConfig.editorconfig
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.AssemblyInfoInputs.cache
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.AssemblyInfo.cs
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.csproj.CoreCompileInputs.cache
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingA.A3FC6295.Up2Date
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\refint\BankingApi.Infrastructure.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\BankingApi.Infrastructure.pdb
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Infrastructure\obj\Debug\net8.0\ref\BankingApi.Infrastructure.dll

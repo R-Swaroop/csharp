@@ -1,0 +1,11 @@
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\bin\Debug\net8.0\BankingApi.Core.deps.json
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\bin\Debug\net8.0\BankingApi.Core.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\bin\Debug\net8.0\BankingApi.Core.pdb
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.GeneratedMSBuildEditorConfig.editorconfig
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.AssemblyInfoInputs.cache
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.AssemblyInfo.cs
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.csproj.CoreCompileInputs.cache
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\refint\BankingApi.Core.dll
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\BankingApi.Core.pdb
+D:\swaroop\netcoreapi\CourseProjects\Phase5_MonolithicApi_Practice1\BankingApi.Core\obj\Debug\net8.0\ref\BankingApi.Core.dll

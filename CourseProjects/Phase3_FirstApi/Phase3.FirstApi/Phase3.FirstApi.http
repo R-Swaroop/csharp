@@ -1,0 +1,6 @@
+@Phase3.FirstApi_HostAddress = http://localhost:5255
+
+GET {{Phase3.FirstApi_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

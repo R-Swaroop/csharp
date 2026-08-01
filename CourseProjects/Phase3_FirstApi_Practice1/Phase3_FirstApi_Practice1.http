@@ -1,0 +1,6 @@
+@Phase3_FirstApi_Practice1_HostAddress = http://localhost:5112
+
+GET {{Phase3_FirstApi_Practice1_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

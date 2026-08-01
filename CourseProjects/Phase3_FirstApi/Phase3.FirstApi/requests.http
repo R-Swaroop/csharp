@@ -1,0 +1,58 @@
+### Get all customers
+GET https://localhost:7000/api/v1/customers
+Accept: application/json
+
+###
+
+### Get customer by Id (exists)
+GET https://localhost:7000/api/v1/customers/1
+Accept: application/json
+
+###
+
+### Get customer by Id (not found)
+GET https://localhost:7000/api/v1/customers/999
+Accept: application/json
+
+###
+
+### Create a new customer
+POST https://localhost:7000/api/v1/customers
+Content-Type: application/json
+
+{
+  "firstName": "Amit",
+  "lastName": "Patel",
+  "email": "amit.patel@example.com",
+  "phoneNumber": "9988776655",
+  "dateOfBirth": "1992-03-10T00:00:00"
+}
+
+###
+
+### Create customer with validation errors (missing required fields)
+POST https://localhost:7000/api/v1/customers
+Content-Type: application/json
+
+{
+  "firstName": "",
+  "email": "not-an-email"
+}
+
+###
+
+### Update a customer
+PUT https://localhost:7000/api/v1/customers/1
+Content-Type: application/json
+
+{
+  "phoneNumber": "9111222333",
+  "email": "rajesh.updated@example.com"
+}
+
+###
+
+### Delete a customer
+DELETE https://localhost:7000/api/v1/customers/2
+
+###

@@ -1,0 +1,693 @@
+Func<int, int, int> multiply = (a, b) => a * b;
+int result = multiply(3, 4);
+Console.WriteLine(result);
+
+
+ans 12 because Func<T1, T2, TResult> is a built-in generic delegate.
+
+
+class Person
+{
+    private int age;
+    public int Age
+    {
+        get { return age; }
+        set
+        {
+            if (value < 0)
+                age = 0;
+            else
+                age = value;
+        }
+    }
+}
+
+Person p = new Person();
+p.Age = -5;
+Console.WriteLine(p.Age);
+
+
+The Problem: Captive Dependency
+
+You're injecting a Scoped service (UserService) with a Singleton service (CacheService). This seems fine at first, but let's see what happens:
+
+The Issue:
+csharp
+
+// SINGLETON - created ONCE for the entire application lifetime
+services.AddSingleton<ICacheService, CacheService>();
+
+// SCOPED - created ONCE per HTTP request
+services.AddScoped<IUserService, UserService>();
+
+Wait — actually, this specific combination (Scoped depending on Singleton) is safe. Let me clarify:
+The REAL Problem Scenarios:
+Parent (Consumer)	Child (Dependency)	Problem?
+Singleton	Scoped	⚠️ CAPTIVE DEPENDENCY
+Singleton	Transient	⚠️ Captive Dependency (loses transient behavior)
+Scoped	Singleton	✅ Safe
+Scoped	Transient	✅ Safe
+Transient	Scoped	⚠️ Risky
+Transient	Singleton	✅ Safe
+The Dangerous One (Singleton → Scoped):
+csharp
+
+// ❌ BAD: Singleton captures a Scoped dependency
+services.AddSingleton<ICacheService, CacheService>();  // Singleton
+services.AddScoped<IDbContext, AppDbContext>();        // Scoped
+
+class CacheService
+{
+    private readonly IDbContext _db; // Injected ONCE, never refreshed!
+    
+    public CacheService(IDbContext db)
+    {
+        _db = db; // This will be the FIRST request's DbContext FOREVER!
+    }
+}
+
+Why it's bad:
+
+    CacheService is created once at app startup
+
+    Its AppDbContext is captured permanently
+
+    AppDbContext is designed to be disposed after each request
+
+    After the first request, the DbContext is disposed but CacheService still holds the reference → ObjectDisposedException 💥
+
+How to Fix:
+csharp
+
+// Option 1: Make the Singleton depend on IServiceScopeFactory
+class CacheService
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    
+    public CacheService(IServiceScopeFactory scopeFactory)
+    {
+        _scopeFactory = scopeFactory;
+    }
+    
+    public async Task RefreshCacheAsync()
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        // Use db safely within this scope
+    }
+}
+
+// Option 2: Make CacheService Scoped if it needs Scoped dependencies
+services.AddScoped<ICacheService, CacheService>();
+
+Pro Tip:
+
+.NET Core detects captive dependencies in Development mode and throws:
+text
+
+InvalidOperationException: Cannot consume scoped service 'AppDbContext' 
+from singleton 'CacheService'
+
+Want me to continue with more senior-level questions (like Open/Closed Principle, real-world API design patterns, or async/await pitfalls)?
+Parent (Consumer)	Child (Dependency)	Problem?
+Singleton	Scoped	⚠️ CAPTIVE DEPENDENCY
+Singleton	Transient	⚠️ Captive Dependency (loses transient behavior)
+Scoped	Singleton	✅ Safe
+Scoped	Transient	✅ Safe
+Transient	Scoped	⚠️ Risky
+Transient	Singleton	✅ Safe explain each senario based  with image and then ask me next question
+
+Excellent request! Let me explain each scenario with visual diagrams.
+🎯 Scenario 1: Singleton → Scoped ⚠️ CAPTIVE DEPENDENCY
+text
+
+APPLICATION LIFETIME
+┌──────────────────────────────────────────────────────┐
+│ SINGLETON: CacheService (created ONCE)               │
+│    ↓ depends on                                      │
+│ SCOPED: DbContext (should live per request)          │
+│                                                      │
+│ Request 1    Request 2    Request 3                  │
+│ ┌─────┐     ┌─────┐     ┌─────┐                     │
+│ │DbContext│  │DbContext│  │DbContext│                 │
+│ │  #1   │   │  #2   │   │  #3   │                   │
+│ └──┬──┘     └─────┘     └─────┘                     │
+│    │                                                  │
+│    └──────────► CacheService holds                    │
+│                DbContext #1 FOREVER                   │
+│                DbContext #2, #3 created               │
+│                but CacheService never gets them!      │
+│                                                      │
+│ PROBLEM: After Request 1, DbContext #1 is DISPOSED   │
+│          CacheService still references it → 💥        │
+└──────────────────────────────────────────────────────┘
+
+Problem: Singleton captures first request's scoped instance. After disposal, it holds a dead reference.
+🎯 Scenario 2: Singleton → Transient ⚠️ LOSES TRANSIENT BEHAVIOR
+text
+
+APPLICATION LIFETIME
+┌──────────────────────────────────────────────────────┐
+│ SINGLETON: BackgroundService (created ONCE)          │
+│    ↓ depends on                                      │
+│ TRANSIENT: HttpClient (should be fresh each time)    │
+│                                                      │
+│ ┌─────────────────────────┐                          │
+│ │ BackgroundService       │                          │
+│ │  ┌──────────────────┐   │                          │
+│ │  │ HttpClient       │   │ ← Created ONCE with      │
+│ │  │ (stuck forever!) │   │   BackgroundService      │
+│ │  └──────────────────┘   │                          │
+│ └─────────────────────────┘                          │
+│                                                      │
+│ Transient HttpClient #2, #3, #4...                    │
+│ Created but NEVER injected here                      │
+│                                                      │
+│ PROBLEM: HttpClient intended to be fresh each use,   │
+│          but it's now effectively a Singleton!        │
+│          DNS changes won't be reflected, etc.        │
+└──────────────────────────────────────────────────────┘
+
+Problem: Transient loses its purpose. Created once and held forever.
+🎯 Scenario 3: Scoped → Singleton ✅ SAFE
+text
+
+REQUEST 1 LIFETIME
+┌──────────────────────────────────────────────────────┐
+│ SCOPED: UserService                                  │
+│    ↓ depends on                                      │
+│ SINGLETON: Logger (shared across all requests)       │
+│                                                      │
+│              APPLICATION-WIDE SINGLETON POOL          │
+│              ┌─────────────────────┐                 │
+│              │    Logger Instance   │◄────┐           │
+│              └─────────────────────┘     │           │
+│                                          │           │
+│ REQUEST 1          REQUEST 2            │           │
+│ ┌──────────┐      ┌──────────┐         │           │
+│ │UserService│     │UserService│         │           │
+│ │  #1      │──────┤  #2      │─────────┘           │
+│ └──────────┘      └──────────┘                      │
+│                                                      │
+│ ✅ Each scoped service gets the SAME singleton       │
+│ ✅ Singleton outlives all scopes - no disposal issue │
+└──────────────────────────────────────────────────────┘
+
+Safe because: Singleton outlives the scope. Each new scope gets the same safe reference.
+🎯 Scenario 4: Scoped → Transient ✅ SAFE
+text
+
+REQUEST 1 LIFETIME
+┌──────────────────────────────────────────────────────┐
+│ SCOPED: OrderService                                 │
+│    ↓ depends on                                      │
+│ TRANSIENT: PriceCalculator                           │
+│                                                      │
+│ REQUEST 1                REQUEST 2                   │
+│ ┌────────────────┐      ┌────────────────┐           │
+│ │ OrderService   │      │ OrderService   │           │
+│ │  ┌───────────┐ │      │  ┌───────────┐ │           │
+│ │  │PriceCalc #1│ │      │  │PriceCalc #3│ │           │
+│ │  └───────────┘ │      │  └───────────┘ │           │
+│ │  ┌───────────┐ │      └────────────────┘           │
+│ │  │PriceCalc #2│ │                                   │
+│ │  └───────────┘ │      ✅ Each injection gets new    │
+│ └────────────────┘         transient instance         │
+│                           ✅ Disposed with scope      │
+└──────────────────────────────────────────────────────┘
+
+Safe because: Transients are short-lived. Scoped service controls their lifetime.
+🎯 Scenario 5: Transient → Scoped ⚠️ RISKY
+text
+
+APPLICATION LIFETIME
+┌──────────────────────────────────────────────────────┐
+│                                                      │
+│ Request 1                    Request 2               │
+│ ┌──────────────┐            ┌──────────────┐         │
+│ │ TRANSIENT    │            │ TRANSIENT    │         │
+│ │ EmailService │            │ EmailService │         │
+│ │    ↓         │            │    ↓         │         │
+│ │ SCOPED       │            │ SCOPED       │         │
+│ │ UserContext  │            │ UserContext  │         │
+│ │ (Request 1)  │            │ (Request 2)  │         │
+│ └──────────────┘            └──────────────┘         │
+│                                                      │
+│ TIMING ISSUE:                                        │
+│ ┌─────────────────────────────────────┐              │
+│ │ Background Job (outside request):   │              │
+│ │ ┌──────────────┐                    │              │
+│ │ │ TRANSIENT    │    WHICH SCOPED    │              │
+│ │ │ ReportGen    │◄── CONTEXT??? 💥   │              │
+│ │ └──────────────┘                    │              │
+│ └─────────────────────────────────────┘              │
+│ PROBLEM: If Transient created OUTSIDE a request      │
+│          scope, there's NO current scope to resolve   │
+│          the Scoped dependency → Exception!          │
+└──────────────────────────────────────────────────────┘
+
+Risky because: Transient might be created outside a request scope (background jobs, hosted services).
+🎯 Scenario 6: Transient → Singleton ✅ SAFE
+text
+
+APPLICATION LIFETIME
+┌──────────────────────────────────────────────────────┐
+│                                                      │
+│         APPLICATION-WIDE SINGLETON                    │
+│         ┌──────────────────────┐                     │
+│         │    AppSettings       │                     │
+│         └──────────┬───────────┘                     │
+│                    │                                  │
+│   ┌────────────────┼────────────────┐               │
+│   │                │                │               │
+│ Request 1      Request 2      Background Job         │
+│ ┌──────────┐  ┌──────────┐  ┌──────────┐            │
+│ │TRANSIENT │  │TRANSIENT │  │TRANSIENT │            │
+│ │TaxCalc #1│  │TaxCalc #2│  │TaxCalc #3│            │
+│ └──────────┘  └──────────┘  └──────────┘            │
+│                                                      │
+│ ✅ Each transient gets same singleton                │
+│ ✅ No scope issues - singleton is global             │
+└──────────────────────────────────────────────────────┘
+
+Safe because: Singleton is always available globally. Transient just uses it and gets disposed.
+📊 Quick Reference Matrix
+text
+
+                    DEPENDENCY
+            Singleton  Scoped  Transient
+C  Singleton    ✅       ❌       ⚠️
+O
+N  Scoped       ✅       ✅       ✅
+S
+U  Transient    ✅       ⚠️       ✅
+M
+E
+R
+
+✅ = Safe     ❌ = Error     ⚠️ = Works but bad practice
+
+🎓 Pro Tips for .NET Core API:
+
+    Don't inject Scoped/Transient into Singletons - Use IServiceScopeFactory
+
+    DbContext must be Scoped - Don't try to make it Singleton
+
+    HttpClient should be Singleton (via IHttpClientFactory) - Not Transient
+
+    Use constructor injection - Avoid IServiceProvider directly unless necessary
+
+
+
+
+
+You're building a .NET Core Web API for an e-commerce system. You need to implement a payment processing feature that supports Credit Card, PayPal, and Crypto payments.
+
+Using SOLID principles, specifically Open/Closed Principle, how would you design this so adding a new payment method (like "Google Pay") doesn't require modifying existing code?
+
+Show me:
+
+    The interface/abstract class design
+
+    How you'd register it in DI
+
+    How the controller would use it
+
+
+
+the complete solution following the Open/Closed Principle:
+1. Interface & Implementations
+csharp
+
+// Step 1: Define the contract
+public interface IPaymentProcessor
+{
+    string PaymentMethod { get; }
+    Task<PaymentResult> ProcessAsync(PaymentRequest request);
+}
+
+// Step 2: Implement for each payment method
+public class CreditCardProcessor : IPaymentProcessor
+{
+    public string PaymentMethod => "CreditCard";
+    
+    public async Task<PaymentResult> ProcessAsync(PaymentRequest request)
+    {
+        // Credit card processing logic
+        return new PaymentResult { Success = true, TransactionId = "CC-123" };
+    }
+}
+
+public class PayPalProcessor : IPaymentProcessor
+{
+    public string PaymentMethod => "PayPal";
+    
+    public async Task<PaymentResult> ProcessAsync(PaymentRequest request)
+    {
+        // PayPal API integration
+        return new PaymentResult { Success = true, TransactionId = "PP-456" };
+    }
+}
+
+public class CryptoProcessor : IPaymentProcessor
+{
+    public string PaymentMethod => "Crypto";
+    
+    public async Task<PaymentResult> ProcessAsync(PaymentRequest request)
+    {
+        // Blockchain processing
+        return new PaymentResult { Success = true, TransactionId = "BTC-789" };
+    }
+}
+
+2. Strategy Pattern with Factory
+csharp
+
+// Factory to resolve the correct processor
+public interface IPaymentProcessorFactory
+{
+    IPaymentProcessor GetProcessor(string paymentMethod);
+}
+
+public class PaymentProcessorFactory : IPaymentProcessorFactory
+{
+    private readonly IEnumerable<IPaymentProcessor> _processors;
+    
+    public PaymentProcessorFactory(IEnumerable<IPaymentProcessor> processors)
+    {
+        _processors = processors;
+    }
+    
+    public IPaymentProcessor GetProcessor(string paymentMethod)
+    {
+        var processor = _processors.FirstOrDefault(p => p.PaymentMethod == paymentMethod);
+        
+        if (processor == null)
+            throw new NotSupportedException($"Payment method {paymentMethod} not supported");
+        
+        return processor;
+    }
+}
+
+3. DI Registration (Program.cs)
+csharp
+
+// Register all payment processors
+builder.Services.AddScoped<IPaymentProcessor, CreditCardProcessor>();
+builder.Services.AddScoped<IPaymentProcessor, PayPalProcessor>();
+builder.Services.AddScoped<IPaymentProcessor, CryptoProcessor>();
+
+// Register the factory
+builder.Services.AddScoped<IPaymentProcessorFactory, PaymentProcessorFactory>();
+
+4. Controller Usage
+csharp
+
+[ApiController]
+[Route("api/[controller]")]
+public class PaymentsController : ControllerBase
+{
+    private readonly IPaymentProcessorFactory _factory;
+    
+    public PaymentsController(IPaymentProcessorFactory factory)
+    {
+        _factory = factory;
+    }
+    
+    [HttpPost]
+    public async Task<IActionResult> ProcessPayment(PaymentRequest request)
+    {
+        var processor = _factory.GetProcessor(request.PaymentMethod);
+        var result = await processor.ProcessAsync(request);
+        return Ok(result);
+    }
+}
+
+5. Adding Google Pay (Without Modifying Existing Code!)
+csharp
+
+// ✅ Just add a new class - nothing else changes!
+public class GooglePayProcessor : IPaymentProcessor
+{
+    public string PaymentMethod => "GooglePay";
+    
+    public async Task<PaymentResult> ProcessAsync(PaymentRequest request)
+    {
+        // Google Pay integration
+        return new PaymentResult { Success = true, TransactionId = "GP-999" };
+    }
+}
+
+// Add this line in Program.cs
+builder.Services.AddScoped<IPaymentProcessor, GooglePayProcessor>();
+
+// Done! Controller, Factory - all unchanged ✅
+
+📊 Architecture Diagram
+text
+
+ ┌─────────────┐
+ │  Controller │
+ └──────┬──────┘
+        │ depends on
+ ┌──────▼──────────────┐
+ │ PaymentProcessor    │
+ │ Factory             │
+ └──────┬──────────────┘
+        │ resolves
+ ┌──────▼──────────────────────────────────┐
+ │         IPaymentProcessor               │
+ └─────────────────────────────────────────┘
+        ▲         ▲          ▲          ▲
+        │         │          │          │
+ ┌──────┴──┐ ┌────┴───┐ ┌───┴────┐ ┌───┴────────┐
+ │CreditCard│ │PayPal  │ │Crypto  │ │GooglePay   │
+ │Processor │ │Processor│ │Processor│ │Processor  │
+ └─────────┘ └────────┘ └────────┘ └────────────┘
+ 
+ ✅ All implementations are CLOSED for modification
+ ✅ Factory & Controller are OPEN for extension
+
+This follows Open/Closed Principle because:
+
+    ✅ Closed for modification - Existing code never changes
+
+    ✅ Open for extension - New payment methods added via new classes
+
+
+Question: Real-World Async/Await Pitfall in .NET Core API
+
+You're reviewing this code from a junior developer in your team. The API endpoint fetches data from multiple sources and combines them:
+csharp
+
+[ApiController]
+[Route("api/[controller]")]
+public class DashboardController : ControllerBase
+{
+    private readonly IUserService _userService;
+    private readonly IOrderService _orderService;
+    private readonly INotificationService _notificationService;
+    private readonly ILogger<DashboardController> _logger;
+
+    public DashboardController(
+        IUserService userService,
+        IOrderService orderService,
+        INotificationService notificationService,
+        ILogger<DashboardController> logger)
+    {
+        _userService = userService;
+        _orderService = orderService;
+        _notificationService = notificationService;
+        _logger = logger;
+    }
+
+    [HttpGet("summary")]
+    public async Task<IActionResult> GetDashboardSummary()
+    {
+        // Fetch data from multiple sources
+        var userTask = _userService.GetUserCountAsync();
+        var orderTask = _orderService.GetTotalOrdersAsync();
+        var notificationTask = _notificationService.GetUnreadCountAsync();
+
+        var userCount = await userTask;
+        var orderCount = await orderTask;
+        var notificationCount = await notificationTask;
+
+        var summary = new DashboardSummary
+        {
+            TotalUsers = userCount,
+            TotalOrders = orderCount,
+            UnreadNotifications = notificationCount
+        };
+
+        return Ok(summary);
+    }
+}
+
+Questions:
+
+A) There's a potential bug/problem in this code. What is it?
+
+B) If _orderService.GetTotalOrdersAsync() throws an exception, what happens to userTask and notificationTask?
+
+C) How would you refactor this to be more robust and follow best practices?
+
+Hint: Think about exception handling, cancellation, and the behavior of async tasks.
+explain
+
+Let me break down all the problems in this code and how to fix them.
+🔴 Problem A: No Exception Handling for Independent Tasks
+
+All three tasks run concurrently (good!), but if any one fails, the entire request fails — even though the tasks are independent. The user came for a dashboard, and one broken service shouldn't crash everything.
+🔴 Problem B: Exception Behavior
+csharp
+
+var userTask = _userService.GetUserCountAsync();          // ✅ Completes
+var orderTask = _orderService.GetTotalOrdersAsync();      // 💥 THROWS
+var notificationTask = _notificationService.GetUnreadCountAsync(); // ✅ Completes
+
+var userCount = await userTask;        // ✅ Works fine
+var orderCount = await orderTask;      // 💥 Exception thrown here
+var notificationCount = await notificationTask; // ❌ NEVER REACHED
+
+What happens:
+
+    userTask completed successfully → result is wasted
+
+    notificationTask completed successfully → result is wasted
+
+    The dashboard completely fails even though 2 of 3 services worked fine
+
+🔴 Problem C: No Cancellation Support
+
+If the client disconnects (closes browser), the tasks keep running, wasting server resources. No CancellationToken is passed.
+🔴 Problem D: No Timeout
+
+If one service hangs for 30 seconds, the dashboard shows nothing. Users will get frustrated.
+✅ Refactored Solution
+csharp
+
+[HttpGet("summary")]
+public async Task<IActionResult> GetDashboardSummary(CancellationToken cancellationToken)
+{
+    var summary = new DashboardSummary();
+    
+    // Option 1: Fire-and-observe (best for independent data)
+    var tasks = new[]
+    {
+        FetchUserCountAsync(summary, cancellationToken),
+        FetchOrderCountAsync(summary, cancellationToken),
+        FetchNotificationCountAsync(summary, cancellationToken)
+    };
+    
+    await Task.WhenAll(tasks); // All tasks complete (even if some fail)
+    
+    return Ok(summary);
+}
+
+private async Task FetchUserCountAsync(DashboardSummary summary, CancellationToken ct)
+{
+    try
+    {
+        summary.TotalUsers = await _userService.GetUserCountAsync(ct);
+    }
+    catch (Exception ex)
+    {
+        _logger.LogError(ex, "Failed to fetch user count");
+        summary.TotalUsers = -1; // Or null, or keep default
+    }
+}
+
+private async Task FetchOrderCountAsync(DashboardSummary summary, CancellationToken ct)
+{
+    try
+    {
+        summary.TotalOrders = await _orderService.GetTotalOrdersAsync(ct);
+    }
+    catch (Exception ex)
+    {
+        _logger.LogError(ex, "Failed to fetch order count");
+        summary.TotalOrders = -1;
+    }
+}
+
+private async Task FetchNotificationCountAsync(DashboardSummary summary, CancellationToken ct)
+{
+    try
+    {
+        summary.UnreadNotifications = await _notificationService.GetUnreadCountAsync(ct);
+    }
+    catch (Exception ex)
+    {
+        _logger.LogError(ex, "Failed to fetch notification count");
+        summary.UnreadNotifications = -1;
+    }
+}
+
+🟢 Even Better: With Timeout & Partial Results
+csharp
+
+[HttpGet("summary")]
+public async Task<IActionResult> GetDashboardSummary(CancellationToken cancellationToken)
+{
+    var summary = new DashboardSummary();
+    
+    // Create a timeout that respects client cancellation
+    using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    timeoutCts.CancelAfter(TimeSpan.FromSeconds(5)); // 5 second timeout
+    
+    try
+    {
+        await Task.WhenAll(
+            TryFetchAsync(() => _userService.GetUserCountAsync(timeoutCts.Token), 
+                         v => summary.TotalUsers = v, "UserCount"),
+            TryFetchAsync(() => _orderService.GetTotalOrdersAsync(timeoutCts.Token), 
+                         v => summary.TotalOrders = v, "OrderCount"),
+            TryFetchAsync(() => _notificationService.GetUnreadCountAsync(timeoutCts.Token), 
+                         v => summary.UnreadNotifications = v, "NotificationCount")
+        );
+    }
+    catch (OperationCanceledException)
+    {
+        _logger.LogWarning("Dashboard request timed out or cancelled");
+    }
+    
+    return Ok(summary);
+}
+
+private async Task TryFetchAsync<T>(
+    Func<Task<T>> fetchFunc, 
+    Action<T> setResult, 
+    string dataName)
+{
+    try
+    {
+        var result = await fetchFunc();
+        setResult(result);
+    }
+    catch (Exception ex) when (ex is not OperationCanceledException)
+    {
+        _logger.LogError(ex, "Failed to fetch {DataName}", dataName);
+        // Leave default value - partial success
+    }
+}
+
+📊 Before vs After Comparison
+Scenario	Before (Original)	After (Refactored)
+All services work	✅ Full dashboard	✅ Full dashboard
+One service fails	❌ Entire request fails	✅ 2 of 3 sections work
+Service hangs	❌ Request hangs forever	✅ Fails after 5 seconds
+Client disconnects	❌ Tasks keep running	✅ All tasks cancelled
+Partial data	❌ No data returned	✅ Available data returned
+🎯 Key Takeaways
+
+    Independent tasks should fail independently - Use try/catch per task
+
+    Always pass CancellationToken - Respect client disconnections
+
+    Use timeouts - Never let requests hang forever
+
+    Graceful degradation - Return partial data instead of complete failure
+
+    Log errors per component - Makes debugging easier
+

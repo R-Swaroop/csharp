@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="BankingCA.Api/BankingCA.Api.csproj" />
+  <Project Path="BankingCA.Application/BankingCA.Application.csproj" />
+  <Project Path="BankingCA.Domain/BankingCA.Domain.csproj" />
+  <Project Path="BankingCA.Infrastructure/BankingCA.Infrastructure.csproj" />
+</Solution>
